@@ -7,6 +7,9 @@ on:
       - main
     paths:
       - "container/bash-only/**"
+      - "CMakeLists.txt"
+      - "include/**"
+      - "src/**"
       - ".github/workflows/bash-only-image.yml"
 
 permissions:
@@ -66,6 +69,19 @@ jobs:
           IMAGE_TAG: bash-only-demo:${{ matrix.arch }}
           ARCH: ${{ matrix.arch }}
         run: docker save "$IMAGE_TAG" | gzip -1 > "bash-only-linux-${ARCH}.tar.gz"
+
+      - name: Build launcher with embedded image
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+
+      - name: Verify embedded-image launcher
+        run: |
+          set -o pipefail
+          output=$(printf 'builtin printf "embedded Bash works\\n"\nexit\n' | ./build/fakerm --docker-bash 2>&1)
+          printf '%s\n' "$output"
+          printf '%s\n' "$output" | grep -q 'Launching the embedded Bash-only Docker container'
+          printf '%s\n' "$output" | grep -q 'embedded Bash works'
 
       - name: Upload image archive
         uses: actions/upload-artifact@v4

@@ -14,6 +14,22 @@ cmake --build . --config Release
 
 Then you can find the binary `./build/fakerm`.
 
+The Bash-only Docker image is embedded in the executable as compressed,
+architecture-specific archives. On Linux amd64/arm64 with Docker installed,
+launch it explicitly with:
+
+```shell
+./build/fakerm --docker-bash
+```
+
+This mode prints a clear notice, loads the embedded image into Docker's local
+image cache, and starts it with no network or host bind mounts, a read-only
+rootfs, dropped capabilities, and UID 65534. Docker still supplies standard
+runtime mounts such as `/dev`, `/proc`, and container metadata files. It
+requires permission to access the Docker daemon; Docker socket access is highly
+privileged. Loading may update the fixed local image tag. The executable grows
+by roughly 6 MB compressed because it carries both architecture images.
+
 ## Usage
 
 ### Directly run

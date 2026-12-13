@@ -13,6 +13,14 @@ cmake --build . --config Release
 
 然后可以在 `./build/fakerm` 找到可执行文件。
 
+可执行文件内嵌了压缩后的 amd64 和 arm64 Bash-only Docker 镜像。在装有 Docker 的 Linux amd64/arm64 主机上，使用显式参数启动：
+
+```shell
+./build/fakerm --docker-bash
+```
+
+程序会明确提示正在启动容器，将内嵌镜像加载到 Docker 本地镜像缓存，并以无网络、无宿主机 bind mount、只读根文件系统、移除 capabilities、UID 65534 运行。Docker 仍会提供 `/dev`、`/proc` 和容器元数据等标准运行时挂载。需要有权限访问 Docker daemon；Docker socket 权限本身非常高。加载镜像可能更新本地固定 tag。可执行文件会因为内嵌两个架构的镜像而增加约 6 MB（压缩后）。
+
 ## 用法
 
 ### 直接运行

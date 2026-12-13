@@ -9,6 +9,8 @@ container.
 The image does not contain `ls`, `cat`, `rm`, package managers, or other
 external programs. Bash builtins still work. It starts as UID/GID 65534, not
 root. The image is not hidden or presented as a secure sandbox.
+At runtime Docker supplies standard `/dev`, `/proc`, and container metadata
+mounts; there are no host bind mounts or volumes in the provided run command.
 
 Build on a machine with Docker BuildKit:
 
