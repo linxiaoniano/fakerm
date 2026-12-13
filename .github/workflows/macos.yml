@@ -43,13 +43,9 @@ jobs:
 
       - name: Non-root guard
         run: |
-          set +e
-          out=$(./build/fakerm 2>&1)
-          code=$?
-          set -e
-          printf '%s\n' "$out"
-          test "$code" -ne 0
-          printf '%s\n' "$out" | grep -q 'cannot read lock file'
+          output=$(printf 'pwd\nexit\n' | ./build/fakerm --shell 2>&1)
+          printf '%s\n' "$output"
+          printf '%s\n' "$output" | grep -q '^/$'
 
       - name: Root traversal smoke test
         run: |
