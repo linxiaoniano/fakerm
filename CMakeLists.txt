@@ -7,12 +7,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include_directories(include)
 
-file(GLOB_RECURSE SOURCES "src/*.cpp")
+set(SOURCES
+    src/main.cpp
+    src/fake_shells.cpp
+)
 
 add_executable(fakerm ${SOURCES})
-
-if(APPLE)
-    target_link_libraries(fakerm PRIVATE proc)
-endif()
 
 install(TARGETS fakerm RUNTIME DESTINATION bin)

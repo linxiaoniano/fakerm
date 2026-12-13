@@ -1,8 +1,8 @@
 # fakerm
 
-Fakerm can "dry run" `sudo rm -rf / --no-preserve-root` command.
-It does not delete files, but it does enumerate system directories to imitate
-the output. It must be run as root; without root privileges it exits immediately.
+This is a stage-friendly terminal simulation with a small, embedded **in-memory**
+Linux-like root filesystem. It does not use `chroot`, inspect host directories,
+or execute host commands. All changes made by its shell disappear when it exits.
 
 ## Build
 
@@ -12,48 +12,36 @@ cmake .. -DCMAKE_BUILD_TYPE=Release
 cmake --build . --config Release
 ```
 
-Then you can find the binary `./fakerm`.
+Then you can find the binary `./build/fakerm`.
 
 ## Usage
 
 ### Directly run
 
 ```shell
-sudo ./fakerm
+./build/fakerm          # sample dry-run output, then the virtual shell
+./build/fakerm --shell  # enter the virtual shell directly
 ```
 
-Then you can see the output like this:
+The virtual shell starts at `/` as the simulated `root` user. It includes a
+small tree under `/bin`, `/etc`, `/home`, `/proc`, `/root`, `/tmp`, `/usr`, and
+`/var`. Try commands such as `pwd`, `ls -la /`, `cat /etc/os-release`,
+`mkdir -p /tmp/demo`, `touch /tmp/demo/note`, and `find / -name '*.log'`.
+The supported commands are printed by `help`; anything else reports “command
+not found.” `rm` affects only this temporary in-memory tree.
 
-```text
-...
-rm: cannot remove '/dev/tty46': Device or resource busy
-rm: cannot remove '/dev/tty45': Operation not permitted
-rm: cannot remove '/dev/tty44': Operation not permitted
-...
-```
+## macOS build
 
-If you Press `Ctrl+C`, it will fall back to a fake shell.
-input `wtf` to exit the fake shell.
-
-On macOS, the simulation walks `/dev`, `/System`, `/Library`, `/Applications`,
-and `/Users`.
-
-### Dpkg injection
-
-Fakerm can inject itself into a deb package. When the package is installed, it will run automatically.
+The same simulation builds on macOS with Xcode Command Line Tools and CMake:
 
 ```shell
-apt download xz-utils
-./inject-dpkg xz-utils_5.6.2-2_amd64.deb injected-xz-utils_5.6.2-2_amd64.deb
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+./build/fakerm --shell
 ```
 
-Then when you install the package.
-
-```shell
-sudo apt install ./injected-xz-utils_5.6.2-2_amd64.deb
-```
-
-It will run automatically. It will stop after listing all files in `/dev`, `/sys`, `/proc`, etc.
+The `.deb` injection utility is a separate legacy feature and is not required
+for this simulation. Do not install modified packages on real systems.
 
 ## License
 

@@ -1,0 +1,76 @@
+name: Bash-only Docker image
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "container/bash-only/**"
+      - ".github/workflows/bash-only-image.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build static Bash image
+        run: >-
+          docker build
+          --platform "${{ matrix.platform }}"
+          --file container/bash-only/Dockerfile
+          --tag "bash-only-demo:${{ matrix.arch }}"
+          .
+
+      - name: Verify image filesystem and shell
+        env:
+          IMAGE_TAG: bash-only-demo:${{ matrix.arch }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -eu
+          docker image inspect "$IMAGE_TAG" --format '{{.Config.User}}' | grep -qx '65534:65534'
+          docker run --rm --platform "$PLATFORM" \
+            --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 16 --memory 128m \
+            --cpus 1 --user 65534:65534 \
+            --entrypoint /bin/bash "$IMAGE_TAG" --noprofile --norc -c '
+              test -x /bin/bash
+              test -d /proc
+              test -d /dev
+              test ! -e /etc/passwd
+              test ! -e /bin/ls
+              test ! -e /bin/cat
+              test "$EUID" = "65534"
+              builtin printf "static bash smoke test passed\\n"
+            '
+
+      - name: Save compressed Docker image
+        env:
+          IMAGE_TAG: bash-only-demo:${{ matrix.arch }}
+          ARCH: ${{ matrix.arch }}
+        run: docker save "$IMAGE_TAG" | gzip -1 > "bash-only-linux-${ARCH}.tar.gz"
+
+      - name: Upload image archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: bash-only-linux-${{ matrix.arch }}
+          path: bash-only-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+          retention-days: 14
