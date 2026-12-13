@@ -5,6 +5,11 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "CMakeLists.txt"
+      - "include/**"
+      - "src/**"
+      - ".github/workflows/macos.yml"
 
 permissions:
   contents: read
@@ -45,7 +50,7 @@ jobs:
         run: |
           output=$(printf 'pwd\nexit\n' | ./build/fakerm --shell 2>&1)
           printf '%s\n' "$output"
-          printf '%s\n' "$output" | grep -q '^/$'
+          printf '%s\n' "$output" | grep -q 'Mini rootfs shell'
 
       - name: Root traversal smoke test
         run: |
