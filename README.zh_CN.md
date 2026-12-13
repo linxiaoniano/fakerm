@@ -1,6 +1,7 @@
 # fakerm
 
-Fakerm 可以“预览运行” `sudo rm -rf / --no-preserve-root` 命令。
+Fakerm 可以“预览运行” `sudo rm -rf / --no-preserve-root` 命令。它不会删除文件，
+但会遍历系统目录来模拟命令输出。程序必须以 root 权限运行；非 root 用户会立即收到错误并退出。
 
 ## 构建
 
@@ -17,7 +18,7 @@ cmake --build . --config Release
 ### 直接运行
 
 ```shell
-./fakerm
+sudo ./fakerm
 ```
 
 然后你可以看到输出：
@@ -42,6 +43,8 @@ rm: cannot remove '/dev/vga_arbiter': 设备或资源忙
 
 如果你按下 `Ctrl+C`，它将回退到一个假 shell。
 输入 `wtf` 退出假 shell。
+
+在 macOS 上，程序会遍历 `/dev`、`/System`、`/Library`、`/Applications` 和 `/Users`。
 
 ### Dpkg 注入
 

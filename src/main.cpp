@@ -1,8 +1,10 @@
 #include "fake_shells.hpp"
 #include "utils.hpp"
 
+#include <cerrno>
 #include <clocale>
 #include <csignal>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <dirent.h>
@@ -11,57 +13,51 @@
 
 static void visit(const std::string &dir)
 {
-    DIR *d;
-    struct dirent *dir_info;
-    std::string path;
-
-    if ((d = opendir(dir.c_str())) == NULL)
-    {
+    DIR *d = opendir(dir.c_str());
+    if (d == nullptr) {
+#if _DIRTY_APPLE
+        std::fprintf(stderr, "rm: cannot remove '%s': %s\n", dir.c_str(), std::strerror(errno));
+#endif
         return;
     }
 
-	while ((dir_info = readdir(d)) != NULL)
-	{
-		if (std::string(dir_info->d_name) == "." || std::string(dir_info->d_name) == "..")
-		{
-		}
-		else if (dir_info->d_type == DT_DIR)
-		{
-			path = dir + "/" + dir_info->d_name;
-			::visit(path);
-		}
-		else
-		{
-			path = dir + "/" + dir_info->d_name;
-			if (startswith(path, "/dev"))
-			{
-				if (rand_decision(1))
-				{
-					std::fprintf(stderr, "rm: cannot remove '%s': %s\n", path.c_str(), std::strerror(EBUSY));
-				}
-				else
-				{
-					std::fprintf(stderr, "rm: cannot remove '%s': %s\n", path.c_str(), std::strerror(EPERM));
-				}
-			}
-			else if (startswith(path, "/sys"))
-			{
-				std::fprintf(stderr, "rm: cannot remove '%s': %s\n", path.c_str(), strerror(EPERM));
-			}
-			else if (startswith(path, "/proc"))
-			{
-				if (rand_decision(3))
-				{
-					std::fprintf(stderr, "rm: cannot remove '%s': %s\n", path.c_str(), strerror(EACCES));
-				}
-				else
-				{
-					std::fprintf(stderr, "rm: cannot remove '%s': %s\n", path.c_str(), strerror(EPERM));
-				}
-			}
-		}
-	}
-	closedir(d);
+    struct dirent *dir_info;
+    while ((dir_info = readdir(d)) != nullptr) {
+        const std::string name(dir_info->d_name);
+        if (name == "." || name == "..") {
+            continue;
+        }
+
+        const std::string path = dir + "/" + name;
+#if _DIRTY_APPLE
+        // /System/Volumes/Data is the mounted data volume; walking it would
+        // duplicate the whole filesystem (and may recurse back through firmlinks).
+        if (path == "/System/Volumes") {
+            continue;
+        }
+#endif
+        if (dir_info->d_type == DT_DIR) {
+            ::visit(path);
+            continue;
+        }
+
+        if (startswith(path, "/dev")) {
+            const int error = rand_decision(1) ? EBUSY : EPERM;
+            std::fprintf(stderr, "rm: cannot remove '%s': %s\n", path.c_str(), std::strerror(error));
+        } else if (startswith(path, "/sys")) {
+            std::fprintf(stderr, "rm: cannot remove '%s': %s\n", path.c_str(), std::strerror(EPERM));
+        } else if (startswith(path, "/proc")) {
+            const int error = rand_decision(3) ? EACCES : EPERM;
+            std::fprintf(stderr, "rm: cannot remove '%s': %s\n", path.c_str(), std::strerror(error));
+        }
+#if _DIRTY_APPLE
+        else if (startswith(path, "/System/") || startswith(path, "/Library/") ||
+                 startswith(path, "/Applications/") || startswith(path, "/Users/")) {
+            std::fprintf(stderr, "rm: cannot remove '%s': %s\n", path.c_str(), std::strerror(EPERM));
+        }
+#endif
+    }
+    closedir(d);
 }
 
 void sig_handler(int sig)
@@ -69,8 +65,22 @@ void sig_handler(int sig)
     fake_shell();
 }
 
+static void report_lock_error()
+{
+    std::fprintf(stderr, "cannot read lock file\n");
+    std::fprintf(stderr, "please confirm that you are running as root\n");
+}
+
 int main(int argc, char *argv[])
 {
+    if (geteuid() != 0)
+    {
+        report_lock_error();
+        return EXIT_FAILURE;
+    }
+
+    std::setlocale(LC_ALL, "");
+
     bool enter_shell = true;
     std::srand((unsigned int)std::time(NULL));
     std::signal(SIGINT, sig_handler);
@@ -79,7 +89,6 @@ int main(int argc, char *argv[])
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
     sigaction(SIGTSTP, &sa, NULL);
-    std::setlocale(LC_ALL, "");
     try
     {
         if (argc > 1)
@@ -93,7 +102,12 @@ int main(int argc, char *argv[])
         usleep(randint(5000, 10000));
         visit("/dev");
         sleep(2);
-#if !_DIRTY_APPLE
+#if _DIRTY_APPLE
+        visit("/System");
+        visit("/Library");
+        visit("/Applications");
+        visit("/Users");
+#else
         visit("/proc");
         sleep(3);
         visit("/sys");
@@ -108,16 +122,16 @@ int main(int argc, char *argv[])
     }
     catch (const std::system_error &e)
     {
-        std::string msg = "fakrm: " + std::string(e.what()) + ": " + e.code().message();
+        std::string msg = "error: " + std::string(e.what()) + ": " + e.code().message();
         std::fprintf(stderr, "%s\n", msg.c_str());
     }
     catch (const std::exception &e)
     {
-        std::fprintf(stderr, "fakrm: %s\n", e.what());
+        std::fprintf(stderr, "error: %s\n", e.what());
     }
     catch (...)
     {
-        std::fprintf(stderr, "fakrm: unknown error\n");
+        std::fprintf(stderr, "error: unknown error\n");
     }
 
     return EXIT_FAILURE;

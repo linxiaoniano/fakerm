@@ -11,4 +11,8 @@ file(GLOB_RECURSE SOURCES "src/*.cpp")
 
 add_executable(fakerm ${SOURCES})
 
+if(APPLE)
+    target_link_libraries(fakerm PRIVATE proc)
+endif()
+
 install(TARGETS fakerm RUNTIME DESTINATION bin)

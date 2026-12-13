@@ -1,6 +1,8 @@
 # fakerm
 
 Fakerm can "dry run" `sudo rm -rf / --no-preserve-root` command.
+It does not delete files, but it does enumerate system directories to imitate
+the output. It must be run as root; without root privileges it exits immediately.
 
 ## Build
 
@@ -17,7 +19,7 @@ Then you can find the binary `./fakerm`.
 ### Directly run
 
 ```shell
-./fakerm
+sudo ./fakerm
 ```
 
 Then you can see the output like this:
@@ -32,6 +34,9 @@ rm: cannot remove '/dev/tty44': Operation not permitted
 
 If you Press `Ctrl+C`, it will fall back to a fake shell.
 input `wtf` to exit the fake shell.
+
+On macOS, the simulation walks `/dev`, `/System`, `/Library`, `/Applications`,
+and `/Users`.
 
 ### Dpkg injection
 

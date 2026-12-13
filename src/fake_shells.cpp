@@ -6,17 +6,15 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string>
 #include <unistd.h>
 
-constexpr const char *EXIT_FILE = "/tmp/.fsh_exit";
+static volatile std::sig_atomic_t exit_scheduled = 0;
 
 static void exit_on_wtf()
 {
-    std::fstream exit_file(EXIT_FILE, std::ios::out);
-    exit_file.close();
+    exit_scheduled = 1;
     std::printf("just a joke.\n");
     std::printf("exit scheduled.\n");
     std::printf("you can type `exit` or Ctrl+D to exit now.\n");
@@ -362,7 +360,9 @@ void fake_zsh()
     while (true)
     {
         std::string host = get_current_host_name();
-        std::fprintf(stderr, "%s# ", host.c_str());
+        std::string user = get_current_user_name();
+        std::string cwd = get_current_working_directory();
+        std::fprintf(stderr, "%s@%s %s# ", user.c_str(), host.c_str(), cwd.c_str());
         std::string input;
         std::getline(std::cin, input);
         std::string command = input.substr(0, input.find(' '));
@@ -515,16 +515,19 @@ void fake_shell()
         fake_sh();
     }
 
-    while (1)
+    while (true)
     {
         usleep(3000000);
-        if (access(EXIT_FILE, F_OK) == 0)
+        if (exit_scheduled != 0)
         {
             break;
         }
+#if _DIRTY_APPLE
+        std::printf("/usr/bin/login: %s\n", std::strerror(ENOENT));
+#else
         std::printf("/usr/sbin/login: %s\n", std::strerror(ENOENT));
+#endif
     }
-    std::remove(EXIT_FILE);
     std::printf("\n");
     std::exit(EXIT_SUCCESS);
 }

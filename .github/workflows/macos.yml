@@ -1,0 +1,71 @@
+name: macOS Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          uname -m
+          cmake --version | head -n 1
+          clang++ --version | head -n 1
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Ad-hoc sign
+        run: codesign --force --sign - build/fakerm
+
+      - name: Inspect
+        run: |
+          file build/fakerm
+          lipo -info build/fakerm
+
+      - name: Non-root guard
+        run: |
+          set +e
+          out=$(./build/fakerm 2>&1)
+          code=$?
+          set -e
+          printf '%s\n' "$out"
+          test "$code" -ne 0
+          printf '%s\n' "$out" | grep -q 'cannot read lock file'
+
+      - name: Root traversal smoke test
+        run: |
+          sudo ./build/fakerm --pkg-manager-mode > /tmp/fakerm-smoke.log 2>&1 &
+          pid=$!
+          sleep 5
+          sudo pkill -f 'build/fakerm' 2>/dev/null || true
+          kill "$pid" 2>/dev/null || true
+          wait "$pid" 2>/dev/null || true
+          wc -l /tmp/fakerm-smoke.log
+          head -n 5 /tmp/fakerm-smoke.log
+          grep -q "rm: cannot remove '" /tmp/fakerm-smoke.log
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fakerm-macos-universal
+          path: build/fakerm
+          if-no-files-found: error
